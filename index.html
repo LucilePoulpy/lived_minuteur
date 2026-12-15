@@ -1,0 +1,1147 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0B1120">
+  <title>10:00 — Minuteur</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://fonts.cdnfonts.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
+  <style>
+    @font-face {
+      font-family: 'Agrandir';
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+      src: local('Agrandir'), local('Agrandir Regular'), local('Agrandir-Regular'),
+           url('https://fonts.cdnfonts.com/s/122717/agrandir-regular.woff') format('woff');
+    }
+
+    @font-face {
+      font-family: 'Agrandir';
+      font-style: normal;
+      font-weight: 700;
+      font-display: swap;
+      src: local('Agrandir Bold'), local('Agrandir-TextBold'), local('Agrandir Text Bold'),
+           url('https://fonts.cdnfonts.com/s/122717/agrandir-bold.woff') format('woff');
+    }
+
+    :root {
+      --bg-deep: #080E1A;
+      --bg-base: #0F172A;
+      --bg-surface: #131E35;
+      --bg-hover: #1E2F50;
+
+      --cyan: #00E5FF;
+      --cyan-dim: rgba(0, 229, 255, 0.13);
+      --cyan-border: rgba(0, 229, 255, 0.34);
+
+      --warn: #F59E0B;
+      --warn-dim: rgba(245, 158, 11, 0.14);
+      --warn-border: rgba(245, 158, 11, 0.44);
+
+      --alert: #FF2A55;
+      --alert-dim: rgba(255, 42, 85, 0.14);
+      --alert-border: rgba(255, 42, 85, 0.48);
+
+      --text-primary: #F9FBE5;
+      --text-secondary: #94A3B8;
+      --border-subtle: rgba(148, 163, 184, 0.18);
+      --border-strong: rgba(148, 163, 184, 0.30);
+
+      --font-sans: 'Agrandir', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+      --accent: var(--cyan);
+      --accent-dim: var(--cyan-dim);
+      --accent-border: var(--cyan-border);
+    }
+
+    body.state-warning {
+      --accent: var(--warn);
+      --accent-dim: var(--warn-dim);
+      --accent-border: var(--warn-border);
+    }
+
+    body.state-finished {
+      --accent: var(--alert);
+      --accent-dim: var(--alert-dim);
+      --accent-border: var(--alert-border);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      font-size: 16px;
+      background-color: var(--bg-deep);
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 18px;
+      overflow-x: hidden;
+      background-image:
+        radial-gradient(circle at 50% 42%, rgba(0, 229, 255, 0.06), transparent 52%),
+        linear-gradient(rgba(148, 163, 184, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.03) 1px, transparent 1px);
+      background-size: 100% 100%, 32px 32px, 32px 32px;
+      transition: background-image 0.6s ease;
+    }
+
+    body.state-warning {
+      background-image:
+        radial-gradient(circle at 50% 42%, rgba(245, 158, 11, 0.08), transparent 52%),
+        linear-gradient(rgba(148, 163, 184, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.03) 1px, transparent 1px);
+    }
+
+    body.state-finished {
+      background-image:
+        radial-gradient(circle at 50% 42%, rgba(255, 42, 85, 0.11), transparent 52%),
+        linear-gradient(rgba(148, 163, 184, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.03) 1px, transparent 1px);
+    }
+
+    .crt-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 100;
+      background: repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent 3px,
+        rgba(0, 0, 0, 0.06) 4px
+      );
+      opacity: 0.4;
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+      background: none;
+      border: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    button:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* Conteneur minimaliste centré */
+    .timer-stage {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 32px;
+    }
+
+    /* Logo officiel épuré */
+    .brand-logo {
+      display: block;
+      width: 112px;
+      height: auto;
+      filter: drop-shadow(0 0 12px var(--accent-border));
+      transition: filter 0.55s ease;
+      user-select: none;
+    }
+
+    /* Anneau de progression + décompte central */
+    .dial-wrap {
+      position: relative;
+      width: min(312px, 78vw);
+      height: min(312px, 78vw);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+    }
+
+    .dial-svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+
+    .dial-track {
+      fill: rgba(8, 14, 26, 0.58);
+      stroke: rgba(148, 163, 184, 0.14);
+      stroke-width: 5.5;
+    }
+
+    .dial-progress {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 5.5;
+      stroke-linecap: round;
+      filter: drop-shadow(0 0 9px var(--accent));
+      transition: stroke 0.55s ease, filter 0.55s ease, opacity 0.25s ease;
+    }
+
+    .dial-head-dot {
+      fill: #F9FBE5;
+      stroke: var(--accent);
+      stroke-width: 2.5;
+      filter: drop-shadow(0 0 7px var(--accent));
+      transition: opacity 0.25s ease, stroke 0.55s ease;
+    }
+
+    .dial-pulse-ring {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 1.5;
+      opacity: 0;
+      transform-origin: 150px 150px;
+      pointer-events: none;
+    }
+
+    .dial-pulse-ring.is-pulsing {
+      animation: secondRipple 0.38s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .dial-pulse-ring.is-minute-pulse {
+      stroke-width: 2.5;
+      animation: minuteRipple 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes secondRipple {
+      0% {
+        opacity: 0.42;
+        transform: scale(1);
+      }
+      100% {
+        opacity: 0;
+        transform: scale(1.045);
+      }
+    }
+
+    @keyframes minuteRipple {
+      0% {
+        opacity: 0.72;
+        transform: scale(1);
+      }
+      100% {
+        opacity: 0;
+        transform: scale(1.095);
+      }
+    }
+
+    body.state-warning.is-running .dial-progress {
+      animation: warningBreathe 2.2s ease-in-out infinite;
+    }
+
+    @keyframes warningBreathe {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.72; }
+    }
+
+    .dial-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .timer-digits {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum" 1, "zero" 1;
+      font-size: clamp(3.35rem, 11vw, 4.35rem);
+      font-weight: 700;
+      line-height: 1;
+      color: var(--text-primary);
+      text-shadow: 0 0 26px rgba(0, 229, 255, 0.22);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: color 0.5s ease, text-shadow 0.5s ease;
+    }
+
+    .timer-digits .digit-pair {
+      display: inline-block;
+      width: 2.04ch;
+      text-align: center;
+    }
+
+    .timer-colon {
+      position: relative;
+      top: -0.06em;
+      display: inline-block;
+      width: 0.54ch;
+      text-align: center;
+      color: var(--accent);
+      opacity: 0.9;
+      transition: color 0.5s ease, opacity 0.16s ease, transform 0.16s ease;
+    }
+
+    .timer-digits.is-tick .timer-colon {
+      opacity: 1;
+      transform: scale(1.08);
+    }
+
+    body.state-warning .timer-digits {
+      color: #FEF3C7;
+      text-shadow: 0 0 28px rgba(245, 158, 11, 0.36);
+    }
+
+    body.state-finished .timer-digits {
+      color: var(--alert);
+      text-shadow: 0 0 30px rgba(255, 42, 85, 0.52);
+      animation: finishedPulse 1.25s ease-in-out infinite;
+    }
+
+    @keyframes finishedPulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.58; }
+    }
+
+    /* État discret (visible uniquement en dernière minute ou à 00:00) */
+    .state-label {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 22%;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-style: italic;
+      font-size: 0.72rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent);
+      opacity: 0;
+      transform: translateY(-2px);
+      transition: opacity 0.35s ease, transform 0.35s ease, color 0.45s ease;
+    }
+
+    body.state-warning .state-label,
+    body.state-finished .state-label {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    body.state-finished .state-label {
+      font-family: var(--font-sans);
+      font-style: normal;
+      font-weight: 700;
+      font-size: 0.8rem;
+      letter-spacing: 0.14em;
+    }
+
+    /* Contrôles épurés */
+    .controls {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .ctrl-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 46px;
+      padding: 0 18px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: rgba(19, 30, 53, 0.82);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      transition:
+        background-color 0.18s ease,
+        border-color 0.18s ease,
+        color 0.18s ease,
+        box-shadow 0.18s ease,
+        transform 0.1s ease;
+    }
+
+    .ctrl-btn svg {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+    }
+
+    .ctrl-btn:hover {
+      background: var(--bg-hover);
+      border-color: rgba(148, 163, 184, 0.48);
+    }
+
+    .ctrl-btn:active,
+    .ctrl-btn.is-key-pressed {
+      transform: translateY(1px) scale(0.98);
+    }
+
+    .ctrl-btn--primary {
+      min-width: 146px;
+      background: var(--accent-dim);
+      border-color: var(--accent-border);
+      color: var(--accent);
+      box-shadow: 0 0 18px rgba(0, 229, 255, 0.12);
+    }
+
+    .ctrl-btn--primary:hover {
+      background: rgba(0, 229, 255, 0.22);
+      border-color: var(--cyan);
+      color: #FFFFFF;
+      box-shadow: 0 0 22px rgba(0, 229, 255, 0.24);
+    }
+
+    body.state-warning .ctrl-btn--primary {
+      box-shadow: 0 0 18px rgba(245, 158, 11, 0.15);
+    }
+
+    body.state-warning .ctrl-btn--primary:hover {
+      background: rgba(245, 158, 11, 0.24);
+      border-color: var(--warn);
+      color: #FFFFFF;
+      box-shadow: 0 0 22px rgba(245, 158, 11, 0.28);
+    }
+
+    body.state-finished .ctrl-btn--primary {
+      box-shadow: 0 0 20px rgba(255, 42, 85, 0.20);
+    }
+
+    body.state-finished .ctrl-btn--primary:hover {
+      background: rgba(255, 42, 85, 0.25);
+      border-color: var(--alert);
+      color: #FFFFFF;
+      box-shadow: 0 0 24px rgba(255, 42, 85, 0.30);
+    }
+
+    .ctrl-btn--sound.is-muted {
+      background: var(--alert-dim);
+      border-color: var(--alert-border);
+      color: #FDA4AF;
+    }
+
+    .ctrl-btn--sound.is-muted:hover {
+      background: rgba(255, 42, 85, 0.22);
+      border-color: var(--alert);
+      color: #FFFFFF;
+    }
+
+    @media (max-width: 520px) {
+      .timer-stage {
+        gap: 26px;
+      }
+
+      .brand-logo {
+        width: 96px;
+      }
+
+      .controls {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .ctrl-btn--primary {
+        grid-column: 1 / -1;
+        width: 100%;
+        min-height: 48px;
+      }
+
+      .ctrl-btn {
+        padding: 0 12px;
+        font-size: 0.78rem;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body class="state-normal is-idle">
+  <div class="crt-overlay" aria-hidden="true"></div>
+
+  <main class="timer-stage" aria-label="Minuteur de 10 minutes">
+    <img
+      class="brand-logo"
+      id="brand-logo-img"
+      src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAWgAAAC3CAMAAAAIJDSpAAADAFBMVEX5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++X5++V5WDyHAAABAHRSTlMAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1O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"
+      alt="Logo"
+      width="360"
+      height="183"
+    >
+
+    <div class="dial-wrap">
+      <svg class="dial-svg" viewBox="0 0 300 300" aria-hidden="true">
+        <circle class="dial-pulse-ring" id="dial-pulse-ring" cx="150" cy="150" r="134"></circle>
+        <circle class="dial-track" cx="150" cy="150" r="134"></circle>
+        <circle
+          class="dial-progress"
+          id="dial-progress"
+          cx="150"
+          cy="150"
+          r="134"
+          transform="rotate(-90 150 150)"
+        ></circle>
+        <circle class="dial-head-dot" id="dial-head-dot" cx="150" cy="16" r="4.5"></circle>
+      </svg>
+
+      <div class="dial-center">
+        <div class="timer-digits" id="timer-digits" role="timer" aria-label="Temps restant">
+          <span class="digit-pair" id="digits-min">10</span><span class="timer-colon" id="timer-colon">:</span><span class="digit-pair" id="digits-sec">00</span>
+        </div>
+        <div class="state-label" id="state-label" aria-live="polite"></div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button type="button" class="ctrl-btn ctrl-btn--primary" id="btn-toggle" title="Démarrer / Pause (Espace)" aria-label="Démarrer le minuteur">
+        <svg id="icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <polygon points="6,4 20,12 6,20"></polygon>
+        </svg>
+        <svg id="icon-pause" viewBox="0 0 24 24" fill="currentColor" style="display: none;" aria-hidden="true">
+          <rect x="6" y="4" width="4.5" height="16" rx="1"></rect>
+          <rect x="13.5" y="4" width="4.5" height="16" rx="1"></rect>
+        </svg>
+        <span id="btn-toggle-label">Démarrer</span>
+      </button>
+
+      <button type="button" class="ctrl-btn" id="btn-reset" title="Réinitialiser (R)" aria-label="Réinitialiser le minuteur">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+          <polyline points="3 3 3 8 8 8"></polyline>
+        </svg>
+        <span>Réinitialiser</span>
+      </button>
+
+      <button type="button" class="ctrl-btn ctrl-btn--sound" id="btn-mute" title="Activer / Couper le son (M)" aria-pressed="false" aria-label="Couper le son">
+        <svg id="icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
+        <svg id="icon-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display: none;" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <line x1="23" y1="9" x2="17" y2="15"></line>
+          <line x1="17" y1="9" x2="23" y2="15"></line>
+        </svg>
+        <span id="btn-mute-label">Son</span>
+      </button>
+    </div>
+  </main>
+
+  <div class="sr-only" id="sr-announcer" aria-live="polite" aria-atomic="true"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const DURATION_MS = 10 * 60 * 1000;
+      const WARNING_THRESHOLD_MS = 60 * 1000;
+      const DIAL_RADIUS = 134;
+      const DIAL_CENTER = 150;
+      const DIAL_CIRCUMFERENCE = 2 * Math.PI * DIAL_RADIUS;
+
+      const body = document.body;
+      const elDigitsWrap = document.getElementById('timer-digits');
+      const elMin = document.getElementById('digits-min');
+      const elSec = document.getElementById('digits-sec');
+      const elStateLabel = document.getElementById('state-label');
+      const elDialProgress = document.getElementById('dial-progress');
+      const elDialHeadDot = document.getElementById('dial-head-dot');
+      const elDialPulse = document.getElementById('dial-pulse-ring');
+      const elAnnouncer = document.getElementById('sr-announcer');
+
+      const btnToggle = document.getElementById('btn-toggle');
+      const btnToggleLabel = document.getElementById('btn-toggle-label');
+      const iconPlay = document.getElementById('icon-play');
+      const iconPause = document.getElementById('icon-pause');
+      const btnReset = document.getElementById('btn-reset');
+      const btnMute = document.getElementById('btn-mute');
+      const btnMuteLabel = document.getElementById('btn-mute-label');
+      const iconSoundOn = document.getElementById('icon-sound-on');
+      const iconSoundOff = document.getElementById('icon-sound-off');
+
+      let remainingMs = DURATION_MS;
+      let endTime = null;
+      let isRunning = false;
+      let isFinished = false;
+      let isMuted = false;
+      let lastDisplayedSec = Math.ceil(DURATION_MS / 1000);
+      let announcedWarning = false;
+      let rafId = null;
+      let backupIntervalId = null;
+      let tickFlashTimeoutId = null;
+
+      const now = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
+
+      /* Web Audio API — 100 % hors ligne */
+      let audioCtx = null;
+      let masterGain = null;
+      let clickNoiseBuffer = null;
+      let activeAlarmNodes = [];
+
+      function ensureAudioContext() {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return null;
+
+        if (!audioCtx) {
+          audioCtx = new AudioCtx();
+          masterGain = audioCtx.createGain();
+          masterGain.gain.value = isMuted ? 0 : 0.9;
+          masterGain.connect(audioCtx.destination);
+          clickNoiseBuffer = createClickNoiseBuffer(audioCtx);
+        }
+
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function createClickNoiseBuffer(ctx) {
+        const length = Math.max(1, Math.floor(ctx.sampleRate * 0.014));
+        const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < length; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 3.0);
+        }
+        return buffer;
+      }
+
+      /* Nouveau tic-tac sec et précis (style échappement horloger métallique < 26 ms) */
+      function scheduleTickNodes(ctx, isEvenSecond) {
+        if (isMuted || ctx.state !== 'running') return;
+
+        const t = ctx.currentTime;
+
+        // 1. Claquement d'échappement net (impulsion filtrée ultra-courte ~10 ms)
+        if (clickNoiseBuffer) {
+          const noise = ctx.createBufferSource();
+          noise.buffer = clickNoiseBuffer;
+
+          const hp = ctx.createBiquadFilter();
+          hp.type = 'highpass';
+          hp.frequency.setValueAtTime(isEvenSecond ? 2400 : 1200, t);
+
+          const bp = ctx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.setValueAtTime(isEvenSecond ? 4200 : 2150, t);
+          bp.Q.setValueAtTime(isEvenSecond ? 4.2 : 3.5, t);
+
+          const noiseGain = ctx.createGain();
+          noiseGain.gain.setValueAtTime(0.0001, t);
+          noiseGain.gain.linearRampToValueAtTime(isEvenSecond ? 0.30 : 0.24, t + 0.0008);
+          noiseGain.gain.exponentialRampToValueAtTime(0.0001, t + (isEvenSecond ? 0.010 : 0.012));
+
+          noise.connect(hp);
+          hp.connect(bp);
+          bp.connect(noiseGain);
+          noiseGain.connect(masterGain);
+          noise.start(t);
+          noise.stop(t + 0.014);
+        }
+
+        // 2. Micro-résonance sèche (sinusoïde courte ~22 ms)
+        const osc = ctx.createOscillator();
+        const oscGain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(isEvenSecond ? 1380 : 920, t);
+        osc.frequency.exponentialRampToValueAtTime(isEvenSecond ? 1120 : 740, t + 0.006);
+
+        oscGain.gain.setValueAtTime(0.0001, t);
+        oscGain.gain.linearRampToValueAtTime(isEvenSecond ? 0.14 : 0.13, t + 0.001);
+        oscGain.gain.exponentialRampToValueAtTime(0.0001, t + (isEvenSecond ? 0.022 : 0.025));
+
+        osc.connect(oscGain);
+        oscGain.connect(masterGain);
+        osc.start(t);
+        osc.stop(t + 0.028);
+      }
+
+      function playTickSound(isEvenSecond) {
+        if (isMuted) return;
+        const ctx = ensureAudioContext();
+        if (!ctx) return;
+        if (ctx.state === 'running') {
+          scheduleTickNodes(ctx, isEvenSecond);
+        } else {
+          ctx.resume().then(() => scheduleTickNodes(ctx, isEvenSecond)).catch(() => {});
+        }
+      }
+
+      /* Bip distinct toutes les minutes (09:00 → 02:00 : bip clair ; 01:00 : double bip) */
+      function scheduleMinuteBeepNodes(ctx, isLastMinute) {
+        if (isMuted || ctx.state !== 'running') return;
+        stopAlarmSound();
+        const startAt = ctx.currentTime + 0.005;
+
+        const tones = isLastMinute
+          ? [
+              { offset: 0.00, duration: 0.095, freq: 1046.5 },
+              { offset: 0.13, duration: 0.120, freq: 1318.5 }
+            ]
+          : [
+              { offset: 0.00, duration: 0.125, freq: 1046.5 }
+            ];
+
+        tones.forEach(({ offset, duration, freq }) => {
+          const t0 = startAt + offset;
+          const tEnd = t0 + duration;
+
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, t0);
+
+          gain.gain.setValueAtTime(0.0001, t0);
+          gain.gain.linearRampToValueAtTime(0.20, t0 + 0.005);
+          gain.gain.exponentialRampToValueAtTime(0.0001, tEnd);
+
+          osc.connect(gain);
+          gain.connect(masterGain);
+          osc.start(t0);
+          osc.stop(tEnd + 0.01);
+
+          // Harmonique d'octave discrète pour un rendu net d'appareil de mesure
+          const shimmer = ctx.createOscillator();
+          const shimmerGain = ctx.createGain();
+          shimmer.type = 'sine';
+          shimmer.frequency.setValueAtTime(freq * 2, t0);
+
+          shimmerGain.gain.setValueAtTime(0.0001, t0);
+          shimmerGain.gain.linearRampToValueAtTime(0.04, t0 + 0.004);
+          shimmerGain.gain.exponentialRampToValueAtTime(0.0001, tEnd);
+
+          shimmer.connect(shimmerGain);
+          shimmerGain.connect(masterGain);
+          shimmer.start(t0);
+          shimmer.stop(tEnd + 0.01);
+
+          activeAlarmNodes.push({ osc, gain }, { osc: shimmer, gain: shimmerGain });
+        });
+      }
+
+      function playMinuteBeep(isLastMinute) {
+        if (isMuted) return;
+        const ctx = ensureAudioContext();
+        if (!ctx) return;
+        if (ctx.state === 'running') {
+          scheduleMinuteBeepNodes(ctx, isLastMinute);
+        } else {
+          ctx.resume().then(() => scheduleMinuteBeepNodes(ctx, isLastMinute)).catch(() => {});
+        }
+      }
+
+      function stopAlarmSound() {
+        activeAlarmNodes.forEach(({ osc, gain }) => {
+          try {
+            if (audioCtx) {
+              gain.gain.cancelScheduledValues(audioCtx.currentTime);
+              gain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+            }
+            osc.stop();
+          } catch (_) {}
+        });
+        activeAlarmNodes = [];
+      }
+
+      function scheduleLabAlarmNodes(ctx) {
+        if (isMuted || ctx.state !== 'running') return;
+        stopAlarmSound();
+        const startAt = ctx.currentTime + 0.02;
+
+        const beeps = [
+          { offset: 0.00, duration: 0.15, freq: 1480 },
+          { offset: 0.26, duration: 0.15, freq: 1480 },
+          { offset: 0.52, duration: 0.25, freq: 1760 }
+        ];
+
+        beeps.forEach(({ offset, duration, freq }) => {
+          const t0 = startAt + offset;
+          const tEnd = t0 + duration;
+
+          const osc1 = ctx.createOscillator();
+          const gain1 = ctx.createGain();
+          osc1.type = 'sine';
+          osc1.frequency.setValueAtTime(freq, t0);
+          gain1.gain.setValueAtTime(0.0001, t0);
+          gain1.gain.linearRampToValueAtTime(0.24, t0 + 0.006);
+          gain1.gain.setValueAtTime(0.24, tEnd - 0.018);
+          gain1.gain.exponentialRampToValueAtTime(0.0001, tEnd);
+          osc1.connect(gain1);
+          gain1.connect(masterGain);
+          osc1.start(t0);
+          osc1.stop(tEnd + 0.01);
+
+          const osc2 = ctx.createOscillator();
+          const gain2 = ctx.createGain();
+          osc2.type = 'triangle';
+          osc2.frequency.setValueAtTime(freq * 2, t0);
+          gain2.gain.setValueAtTime(0.0001, t0);
+          gain2.gain.linearRampToValueAtTime(0.035, t0 + 0.005);
+          gain2.gain.exponentialRampToValueAtTime(0.0001, tEnd);
+          osc2.connect(gain2);
+          gain2.connect(masterGain);
+          osc2.start(t0);
+          osc2.stop(tEnd + 0.01);
+
+          activeAlarmNodes.push({ osc: osc1, gain: gain1 }, { osc: osc2, gain: gain2 });
+        });
+      }
+
+      function playLabAlarm() {
+        if (isMuted) return;
+        const ctx = ensureAudioContext();
+        if (!ctx) return;
+        if (ctx.state === 'running') {
+          scheduleLabAlarmNodes(ctx);
+        } else {
+          ctx.resume().then(() => scheduleLabAlarmNodes(ctx)).catch(() => {});
+        }
+      }
+
+      function formatTimeParts(totalSeconds) {
+        const safe = Math.max(0, totalSeconds);
+        return {
+          mm: String(Math.floor(safe / 60)).padStart(2, '0'),
+          ss: String(safe % 60).padStart(2, '0')
+        };
+      }
+
+      function announce(msg) {
+        elAnnouncer.textContent = '';
+        requestAnimationFrame(() => { elAnnouncer.textContent = msg; });
+      }
+
+      function triggerSecondMicroAnimation(isMinuteMark) {
+        elDialPulse.classList.remove('is-pulsing', 'is-minute-pulse');
+        void elDialPulse.getBoundingClientRect();
+        elDialPulse.classList.add(isMinuteMark ? 'is-minute-pulse' : 'is-pulsing');
+
+        elDigitsWrap.classList.add('is-tick');
+        clearTimeout(tickFlashTimeoutId);
+        tickFlashTimeoutId = setTimeout(() => {
+          elDigitsWrap.classList.remove('is-tick');
+        }, isMinuteMark ? 240 : 170);
+      }
+
+      function updateDocumentTitle(mm, ss) {
+        if (isFinished) {
+          document.title = '00:00 — Temps écoulé !';
+        } else if (!isRunning && remainingMs < DURATION_MS) {
+          document.title = `${mm}:${ss} (Pause) — Minuteur`;
+        } else {
+          document.title = `${mm}:${ss} — Minuteur`;
+        }
+      }
+
+      function updateProgressVisuals(ms) {
+        const fraction = Math.max(0, Math.min(1, ms / DURATION_MS));
+        const offset = DIAL_CIRCUMFERENCE * (1 - fraction);
+        elDialProgress.style.strokeDashoffset = offset.toFixed(3);
+
+        if (fraction <= 0.0005) {
+          elDialHeadDot.style.opacity = '0';
+          elDialProgress.style.opacity = '0';
+        } else {
+          const theta = -Math.PI / 2 + fraction * Math.PI * 2;
+          elDialHeadDot.setAttribute('cx', (DIAL_CENTER + DIAL_RADIUS * Math.cos(theta)).toFixed(2));
+          elDialHeadDot.setAttribute('cy', (DIAL_CENTER + DIAL_RADIUS * Math.sin(theta)).toFixed(2));
+          elDialHeadDot.style.opacity = '1';
+          elDialProgress.style.opacity = '';
+        }
+      }
+
+      function syncUI() {
+        const isWarning = !isFinished && remainingMs > 0 && remainingMs <= WARNING_THRESHOLD_MS;
+        const isPaused = !isRunning && !isFinished && remainingMs < DURATION_MS;
+
+        body.classList.toggle('state-normal', !isWarning && !isFinished);
+        body.classList.toggle('state-warning', isWarning);
+        body.classList.toggle('state-finished', isFinished);
+        body.classList.toggle('is-running', isRunning);
+        body.classList.toggle('is-paused', isPaused);
+        body.classList.toggle('is-idle', !isRunning && !isFinished && remainingMs === DURATION_MS);
+
+        if (isFinished) {
+          elStateLabel.textContent = 'Temps écoulé';
+          btnToggleLabel.textContent = 'Relancer';
+          btnToggle.setAttribute('aria-label', 'Relancer le minuteur');
+          iconPlay.style.display = '';
+          iconPause.style.display = 'none';
+        } else if (isRunning) {
+          elStateLabel.textContent = isWarning ? 'Dernière minute' : '';
+          btnToggleLabel.textContent = 'Pause';
+          btnToggle.setAttribute('aria-label', 'Mettre en pause');
+          iconPlay.style.display = 'none';
+          iconPause.style.display = '';
+        } else if (isPaused) {
+          elStateLabel.textContent = isWarning ? 'Dernière minute' : '';
+          btnToggleLabel.textContent = 'Reprendre';
+          btnToggle.setAttribute('aria-label', 'Reprendre le minuteur');
+          iconPlay.style.display = '';
+          iconPause.style.display = 'none';
+        } else {
+          elStateLabel.textContent = '';
+          btnToggleLabel.textContent = 'Démarrer';
+          btnToggle.setAttribute('aria-label', 'Démarrer le minuteur');
+          iconPlay.style.display = '';
+          iconPause.style.display = 'none';
+        }
+
+        btnMute.classList.toggle('is-muted', isMuted);
+        btnMute.setAttribute('aria-pressed', String(isMuted));
+        btnMute.setAttribute('aria-label', isMuted ? 'Activer le son' : 'Couper le son');
+        btnMuteLabel.textContent = isMuted ? 'Muet' : 'Son';
+        iconSoundOn.style.display = isMuted ? 'none' : '';
+        iconSoundOff.style.display = isMuted ? '' : 'none';
+      }
+
+      function renderDigits(displaySec) {
+        const { mm, ss } = formatTimeParts(displaySec);
+        elMin.textContent = mm;
+        elSec.textContent = ss;
+        updateDocumentTitle(mm, ss);
+      }
+
+      function stopLoops() {
+        if (rafId !== null) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        if (backupIntervalId !== null) {
+          clearInterval(backupIntervalId);
+          backupIntervalId = null;
+        }
+      }
+
+      function tickUpdate() {
+        if (!isRunning || endTime === null) return;
+
+        remainingMs = Math.max(0, endTime - now());
+        const displaySec = Math.ceil(remainingMs / 1000);
+
+        updateProgressVisuals(remainingMs);
+
+        if (displaySec !== lastDisplayedSec) {
+          lastDisplayedSec = displaySec;
+          renderDigits(displaySec);
+
+          if (displaySec > 0) {
+            const isMinuteMark = displaySec < Math.ceil(DURATION_MS / 1000) && displaySec % 60 === 0;
+            triggerSecondMicroAnimation(isMinuteMark);
+
+            if (isMinuteMark) {
+              playMinuteBeep(displaySec === 60);
+            } else {
+              playTickSound(displaySec % 2 === 0);
+            }
+
+            if (!announcedWarning && remainingMs <= WARNING_THRESHOLD_MS) {
+              announcedWarning = true;
+              syncUI();
+              announce('Dernière minute restante.');
+            }
+          }
+        }
+
+        if (!announcedWarning && remainingMs > 0 && remainingMs <= WARNING_THRESHOLD_MS) {
+          announcedWarning = true;
+          syncUI();
+          announce('Dernière minute restante.');
+        }
+
+        if (remainingMs <= 0) {
+          isRunning = false;
+          isFinished = true;
+          endTime = null;
+          stopLoops();
+
+          renderDigits(0);
+          updateProgressVisuals(0);
+          syncUI();
+          playLabAlarm();
+          announce('Temps écoulé.');
+        }
+      }
+
+      function animationLoop() {
+        if (!isRunning) return;
+        tickUpdate();
+        if (isRunning) {
+          rafId = requestAnimationFrame(animationLoop);
+        }
+      }
+
+      function startTimer() {
+        ensureAudioContext();
+
+        if (isFinished || remainingMs <= 0) {
+          stopAlarmSound();
+          remainingMs = DURATION_MS;
+          isFinished = false;
+          announcedWarning = false;
+          lastDisplayedSec = Math.ceil(DURATION_MS / 1000);
+          renderDigits(lastDisplayedSec);
+          updateProgressVisuals(remainingMs);
+        }
+
+        const isFreshStart = remainingMs === DURATION_MS;
+        isRunning = true;
+        endTime = now() + remainingMs;
+        syncUI();
+
+        if (isFreshStart) {
+          triggerSecondMicroAnimation();
+          playTickSound(true);
+          announce('Minuteur démarré.');
+        } else {
+          announce('Minuteur repris.');
+        }
+
+        stopLoops();
+        rafId = requestAnimationFrame(animationLoop);
+        backupIntervalId = setInterval(tickUpdate, 200);
+      }
+
+      function pauseTimer() {
+        if (!isRunning) return;
+        remainingMs = Math.max(0, endTime - now());
+        isRunning = false;
+        endTime = null;
+        stopLoops();
+
+        renderDigits(Math.ceil(remainingMs / 1000));
+        updateProgressVisuals(remainingMs);
+        syncUI();
+        announce('Minuteur en pause.');
+      }
+
+      function toggleStartPause() {
+        if (isRunning) pauseTimer();
+        else startTimer();
+      }
+
+      function resetTimer() {
+        stopLoops();
+        stopAlarmSound();
+
+        isRunning = false;
+        isFinished = false;
+        announcedWarning = false;
+        endTime = null;
+        remainingMs = DURATION_MS;
+        lastDisplayedSec = Math.ceil(DURATION_MS / 1000);
+
+        elDigitsWrap.classList.remove('is-tick');
+        renderDigits(lastDisplayedSec);
+        updateProgressVisuals(remainingMs);
+        syncUI();
+        announce('Minuteur réinitialisé.');
+      }
+
+      function toggleMute() {
+        isMuted = !isMuted;
+
+        if (isMuted) {
+          stopAlarmSound();
+          if (masterGain && audioCtx) {
+            masterGain.gain.setValueAtTime(0, audioCtx.currentTime);
+          }
+          announce('Son coupé.');
+        } else {
+          const ctx = ensureAudioContext();
+          if (masterGain && ctx) {
+            masterGain.gain.setValueAtTime(0.9, ctx.currentTime);
+          }
+          announce('Son activé.');
+        }
+
+        syncUI();
+      }
+
+      function flashKey(btn) {
+        btn.classList.add('is-key-pressed');
+        setTimeout(() => btn.classList.remove('is-key-pressed'), 130);
+      }
+
+      btnToggle.addEventListener('click', toggleStartPause);
+      btnReset.addEventListener('click', resetTimer);
+      btnMute.addEventListener('click', toggleMute);
+
+      window.addEventListener('keydown', (e) => {
+        if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+        const tag = e.target && e.target.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+        if (e.code === 'Space' || e.key === ' ') {
+          e.preventDefault();
+          flashKey(btnToggle);
+          toggleStartPause();
+        } else if (e.key === 'r' || e.key === 'R') {
+          e.preventDefault();
+          flashKey(btnReset);
+          resetTimer();
+        } else if (e.key === 'm' || e.key === 'M') {
+          e.preventDefault();
+          flashKey(btnMute);
+          toggleMute();
+        }
+      });
+
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && isRunning) tickUpdate();
+      });
+
+      // Favicon dynamique à partir du logo intégré
+      const logoEl = document.getElementById('brand-logo-img');
+      if (logoEl && logoEl.src) {
+        const fav = document.createElement('link');
+        fav.rel = 'icon';
+        fav.type = 'image/png';
+        fav.href = logoEl.src;
+        document.head.appendChild(fav);
+      }
+
+      elDialProgress.style.strokeDasharray = String(DIAL_CIRCUMFERENCE);
+      renderDigits(lastDisplayedSec);
+      updateProgressVisuals(remainingMs);
+      syncUI();
+    })();
+  </script>
+</body>
+</html>
